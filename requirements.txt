@@ -1,1 +1,1 @@
-obs-websocket-py
+obs-websocket-py>=1.0
