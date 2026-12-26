@@ -9,6 +9,7 @@ __pycache__/
 *.json
 
 # Logs
+WoWCombatLog.txt
 WoWCombatLog-*.txt
 
 # Virtual environments
