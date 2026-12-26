@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.6.0] - 2026-12-26
+### Added
+- **🌌 World of Warcraft: Forever Support:** Recognizes `_forever_` (and `_forever_*_` variants) as well as V22 `COMBAT_LOG_VERSION` headers (`BUILD_VERSION 1.60.x`, `PROJECT_ID 18`).
+- **📄 Universal Log Discovery & Rotation:** Matches both `WoWCombatLog.txt` and `WoWCombatLog-*.txt` (case-insensitive), waits cleanly when the log directory is missing or empty, reads with `utf-8-sig`, and automatically follows newer rotated files, truncations, and inode replacements.
+- **🖥️ Cross-Platform Support:** Platform-gated OBS process detection/launching and Windows VT ANSI enablement via `ctypes` (without spawning a shell), supporting Windows, macOS, and Linux.
+- **🧩 Optional MKVToolNix Fallback:** Automatically falls back to `mkvmerge` on `PATH` when `MKVMERGE_CMD` is missing; if MKVToolNix is not installed, recording and auto-renaming continue cleanly without chapter injection.
+- **🛟 Orphaned Encounter Recovery:** Finalizes an active non-M+ encounter as `INCOMPLETE` when a new `ENCOUNTER_START` arrives (e.g., disconnect/reload dropped `ENCOUNTER_END`) or on an instance-changing `ZONE_CHANGE`, without closing on mid-fight subzone changes or `COMBAT_LOG_VERSION` reloads.
+- **💀 Post-Wipe Death Capture:** Continues capturing real player `UNIT_DIED` markers during the `STOP_DELAY_SECONDS` window before stopping OBS and finalizing chapters.
+
+### Fixed
+- **🚨 `ENCOUNTER_END` `fightTimeMs` Bug (Critical):** Switched from end-anchored regex to structured CSV parsing (`csv.reader`) so `success` is read from field index `4` instead of grabbing trailing `fightTimeMs` (which previously mislabeled WoW: Forever kills as `_WIPE.mkv`), while properly handling commas, apostrophes, hyphens, and Unicode in boss and player names.
+- **Feign Death Filtering:** Anchored `UNIT_DIED` parsing to destination fields and ignored `unconsciousOnDeath=1` entries so Hunter Feign Death events are no longer recorded as player deaths.
+- **📍 Nested M+ Boss Chapters Restored:** Fixed the v1.4.0 regression that silently skipped `ENCOUNTER_START`/`ENCOUNTER_END` events during active Mythic+ runs.
+- **🛡️ Non-`.mkv` File Safety:** Checked `Path.suffix.lower() == ".mkv"` before creating `.chapters.xml` so non-`.mkv` recordings (e.g., `.mp4`) are never overwritten with XML; preserves original file extensions on rename and cleans up temporary XML/mux files in `finally:`.
+- **🔒 `is_finalizing` Race Condition:** Transitions to `is_finalizing = True` synchronously under `state_lock` before spawning the stop thread, snapshots event metadata/markers safely, and resets `current_enc_id`.
+- **🔌 OBS WebSocket Robustness:** Thread-safe `ObsController` for `obs-websocket-py==1.0` with a dedicated `obs_lock`, bounded request timeouts, `response.status` checks on `StartRecord`/`StopRecord`, safe `disconnect()`, legacy v4 warning, and explicit reconnect with backoff.
+- **🏷️ XML Escaping & Filename Safety:** Builds `.chapters.xml` using `xml.etree.ElementTree` with XML 1.0 control-char stripping, fixes millisecond timecode rounding (clamping negative offsets from backward log timestamp jumps), routes both Raid and M+ names through `sanitize_filename()` (handling `:`, invalid Windows characters, reserved device names, and length limits), and adds collision suffixes (`_2`, `_3`, ...) in `safe_rename()`.
+- **📂 Edition Detection:** Fixed TBC Classic Anniversary detection to recognize `_anniversary_` (alongside legacy `_classic_anniversary_`), plus `_classic_titan_` and PTR/Beta directory variants.
+- **⏱️ Timestamp Parsing:** Supports variable fractional digits, optional timezone offsets, and yearless `%m/%d` formats with rollover handling, replacing bare `except:` blocks.
+- **🪟 `Run_WoWOBSAutoClip.bat` Hardening:** Added `cd /d "%~dp0"`, replaced tab indentation with spaces, added `Forever` to banner, reliable `py -3`/`python` detection (avoiding Windows Store stub exit `9009`), `%PYTHON_CMD% -m pip install -r requirements.txt` with error checks, quoted `"%SCRIPT_NAME%"`, accurate pre-launch status output, and enforced CRLF line endings via `.gitattributes`.
+
+### Changed
+- **🏗️ Modular Single-File Refactor:** Reorganized `WoWOBSAutoClip.py` into typed, documented components (`AppConfig`, `ObsController`, `AutoClipEngine`, `LogTailer`, and pure parsing/output helpers) while keeping single-file distribution and the exact top-of-file configuration constants.
+- **🧹 Repo Hygiene & Docs:** Updated `.gitignore` (`WoWCombatLog.txt`) and refreshed `README.md` (fixed version, underscore timestamp preview, removed stale startup line, documented optional MKVToolNix, and linked to the Lite edition).
+
 ## [1.5.0] - 2026-01-14
 ### Added
 - **⏱️ Frame-Accurate Sync (MARKERFIX):** Migrated from system-time offsets to log-based timestamp synchronization. Markers and chapters are now calculated using the actual combat log time, eliminating desync regardless of PC lag or log-writing delays.
